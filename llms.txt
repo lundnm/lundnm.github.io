@@ -9,6 +9,7 @@ Lunden is one person who builds web apps for their own Meta Ray-Ban Display glas
 - [Drink Counter](https://lundnm.github.io/apps/drink-counter.html): One pinch logs a drink and fills its 8-bit glass. Count, pace and tab are a glance away.
 - [Laser Shooter](https://lundnm.github.io/apps/laser-shooter.html): A fidget game: line something up in the 8-bit sight and pinch to fire.
 - [Pixel Gallery](https://lundnm.github.io/apps/pixel-gallery.html): Looping 8-bit animations to flip through, from a campfire to a fish tank.
+- [Quick Notes](https://lundnm.github.io/apps/quick-notes.html): Write a note hands-free and glance back at your recent ones.
 
 ## Guides
 - [How to add web apps to Meta Ray-Ban Display](https://lundnm.github.io/how-to-add-web-apps-meta-ray-ban-display.html): apps in Explore add with one tap; other web apps need Developer Mode (a verified developer account since Dec 2026), then App Settings > Apps > Web Apps > Connect Web App.
