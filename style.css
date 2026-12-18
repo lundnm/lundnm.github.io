@@ -62,7 +62,11 @@ kbd{font:600 13px Archivo,sans-serif;border:1px solid var(--line);padding:1px 6p
 .pv-lens:focus-visible{outline:2px solid var(--sig);outline-offset:8px}
 @keyframes boot{from{opacity:0}}
 .pv-world{position:absolute;inset:0;background-size:cover;background-position:center}
-.pv-world::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 75% 80% at 50% 50%,transparent 60%,rgba(0,0,0,.45) 100%)}
+.pv-world{--tint:.45}
+[data-world=office] .pv-world{--tint:.8}
+[data-world=sun] .pv-world{--tint:.84}
+/* the glasses' lenses are tinted: dim the world so the app's light reads, like on the real glasses */
+.pv-world::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 75% 80% at 50% 50%,transparent 60%,rgba(0,0,0,.45) 100%),rgba(4,6,10,var(--tint));backdrop-filter:saturate(.7) blur(2px);-webkit-backdrop-filter:saturate(.7) blur(2px)}
 [data-world=street] .pv-world{background:
   radial-gradient(circle at 14% 58%,rgba(255,190,90,.9) 0 1.2%,transparent 4%),radial-gradient(circle at 31% 52%,rgba(255,120,90,.8) 0 1%,transparent 3.5%),
   radial-gradient(circle at 63% 60%,rgba(255,240,220,.9) 0 1.4%,transparent 5%),radial-gradient(circle at 82% 49%,rgba(120,190,255,.7) 0 1%,transparent 3.5%),
