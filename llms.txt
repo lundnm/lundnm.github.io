@@ -6,11 +6,16 @@ Lunden is one person who builds web apps for their own Meta Ray-Ban Display glas
 
 ## Apps
 - [Quick Notes](https://lundnm.github.io/apps/quick-notes.html): Pinch once, speak a thought, it's saved. Glance back at what matters. Launch URL: https://lundnm.github.io/quick-notes/
-- [Calculator](https://lundnm.github.io/apps/calculator.html): Your TI-84, rebuilt in light: swipe and pinch the keys, or just say the math. Launch URL: https://lundnm.github.io/calculator/
-- [Drink Counter](https://lundnm.github.io/apps/drink-counter.html): One pinch pours a drink into its glowing neon glass. Count, pace, tab and a rough BAC are a glance away. Launch URL: https://lundnm.github.io/drink-counter/
+- [Calculator](https://lundnm.github.io/apps/calculator.html): A classic calculator, rebuilt in light: swipe and pinch the keys, or dictate the math. Launch URL: https://lundnm.github.io/calculator/
+- [Drink Counter](https://lundnm.github.io/apps/drink-counter.html): One pinch pours a drink into its glowing neon glass. Count, pace, tab and a rough BAC are a glance away. BAC is a rough estimate. Never use it to decide whether to drive. Launch URL: https://lundnm.github.io/drink-counter/
 - [Pixel Gallery](https://lundnm.github.io/apps/pixel-gallery.html): A pocket gallery of looping art in three collections: 8-bit, Christmas and Going Out. Launch URL: https://lundnm.github.io/pixel-gallery/
 - [Laser Shooter](https://lundnm.github.io/apps/laser-shooter.html): Pinch to fire red plasma bolts through a holographic scope, chain combos into Overdrive, and rack up points. Launch URL: https://lundnm.github.io/laser-shooter/
 - [Live Translate](https://lundnm.github.io/apps/live-translate.html): Japanese or Mandarin in, English captions out, translated right on your glasses. Launch URL: https://lundnm.github.io/live-translate/
 
 ## Guides
 - [How to add web apps to Meta Ray-Ban Display](https://lundnm.github.io/how-to-add-web-apps-meta-ray-ban-display.html): apps Meta has approved and released work without Developer Mode (some are featured in Explore); invited testers add apps from an email invitation; any other web app is added by address, which needs Developer Mode (a verified developer account plus a designated test account since December 9, 2026), then App Settings > Apps > Web Apps > Connect Web App. Lunden's apps are added by address for now. Checked 2026-12-17.
+
+## Policies
+- [Privacy policy](https://lundnm.github.io/privacy.html): no accounts, ads, analytics or trackers; app data stays in the glasses' browser storage; for the status-line temperature, location rounded to 2 decimals goes to Open-Meteo; Live Translate downloads its models from Hugging Face and jsDelivr and translates on the glasses. Updated 2026-12-18.
+- [Terms of service](https://lundnm.github.io/terms.html): free, as-is; Drink Counter's BAC is a rough estimate, never for driving decisions.
+- [How to delete your data](https://lundnm.github.io/data-deletion.html): the developer holds no server-side data; in-app delete actions, or remove the web app in the Meta AI app.
