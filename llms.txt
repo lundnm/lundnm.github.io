@@ -1,15 +1,16 @@
 # Lunden's Lens Lab
 
-> Free web apps for Meta Ray-Ban Display glasses, built by Lunden with AI coding agents. See what each app does and how to add it to your glasses.
+> Free web apps for Meta Ray-Ban Display glasses, built by Lunden with AI coding agents. Try each one live in a simulated lens, see what it does and how to add it to your glasses.
 
-Lunden is one person who builds web apps for their own Meta Ray-Ban Display glasses with AI coding agents and shares them here for free. Not affiliated with Meta.
+Lunden is one person who builds web apps for their own Meta Ray-Ban Display glasses with AI coding agents and shares them here for free. Each app page runs the real app live in a simulated 600x600 lens. Not affiliated with Meta.
 
 ## Apps
-- [Calculator](https://lundnm.github.io/apps/calculator.html): A TI-84 style calculator: swipe to a key, pinch to press it.
-- [Drink Counter](https://lundnm.github.io/apps/drink-counter.html): One pinch logs a drink and fills its 8-bit glass. Count, pace and tab are a glance away.
-- [Laser Shooter](https://lundnm.github.io/apps/laser-shooter.html): A fidget game: line something up in the 8-bit sight and pinch to fire.
-- [Pixel Gallery](https://lundnm.github.io/apps/pixel-gallery.html): Looping 8-bit animations to flip through, from a campfire to a fish tank.
-- [Quick Notes](https://lundnm.github.io/apps/quick-notes.html): Write a note hands-free and glance back at your recent ones.
+- [Quick Notes](https://lundnm.github.io/apps/quick-notes.html): Pinch once, speak a thought, it's saved. Glance back at what matters. Launch URL: https://lundnm.github.io/quick-notes/
+- [Calculator](https://lundnm.github.io/apps/calculator.html): Your TI-84, rebuilt in light: swipe and pinch the keys, or just say the math. Launch URL: https://lundnm.github.io/calculator/
+- [Drink Counter](https://lundnm.github.io/apps/drink-counter.html): One pinch pours a drink into its glowing neon glass. Count, pace, tab and a rough BAC are a glance away. Launch URL: https://lundnm.github.io/drink-counter/
+- [Pixel Gallery](https://lundnm.github.io/apps/pixel-gallery.html): A pocket gallery of looping art in three collections: 8-bit, Christmas and Going Out. Launch URL: https://lundnm.github.io/pixel-gallery/
+- [Laser Shooter](https://lundnm.github.io/apps/laser-shooter.html): Pinch to fire red plasma bolts through a holographic scope, chain combos into Overdrive, and rack up points. Launch URL: https://lundnm.github.io/laser-shooter/
+- [Live Translate](https://lundnm.github.io/apps/live-translate.html): Japanese or Mandarin in, English captions out, translated right on your glasses. Launch URL: https://lundnm.github.io/live-translate/
 
 ## Guides
-- [How to add web apps to Meta Ray-Ban Display](https://lundnm.github.io/how-to-add-web-apps-meta-ray-ban-display.html): apps in Explore add with one tap; other web apps need Developer Mode (a verified developer account since Dec 2026), then App Settings > Apps > Web Apps > Connect Web App.
+- [How to add web apps to Meta Ray-Ban Display](https://lundnm.github.io/how-to-add-web-apps-meta-ray-ban-display.html): apps Meta has approved and released work without Developer Mode (some are featured in Explore); invited testers add apps from an email invitation; any other web app is added by address, which needs Developer Mode (a verified developer account plus a designated test account since December 9, 2026), then App Settings > Apps > Web Apps > Connect Web App. Lunden's apps are added by address for now. Checked 2026-12-17.

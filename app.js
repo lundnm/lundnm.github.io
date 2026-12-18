@@ -1,54 +1,313 @@
+// Live previews: each app runs for real inside a 600×600 lens, composited as
+// light over a world backdrop, like the Glasses Studio twin. The apps are on
+// this same origin, so arrow keys and the on-screen pad drive them the way the
+// glasses do: focus moves to the nearest control in that direction (spatial
+// navigation), Select presses it, and Back walks the app's history.
 {
-  // Clock in the lens status bar
+  const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable]:not([contenteditable="false"])';
+  const KEY = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'select', Escape: 'back'};
+  const CODE = {ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13};
+  const DIRKEY = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', select: 'Enter'};
+
+  // ---- spatial navigation (an approximation of Chromium's, as in the studio twin)
+  const isCand = (el, w) => {
+    if (!el || el.disabled || el.closest('[inert]')) return false;
+    const ti = el.getAttribute('tabindex');
+    if (ti !== null && Number(ti) < 0) return false;
+    const cs = w.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility !== 'visible') return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 1 && r.height >= 1 && el.getClientRects().length > 0;
+  };
+  const cut = (a, b) => {
+    const r = {left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom)};
+    return r.right - r.left >= 1 && r.bottom - r.top >= 1 ? r : null;
+  };
+  const shown = (el, w) => {
+    const r = el.getBoundingClientRect();
+    let box = {left: r.left, top: r.top, right: r.right, bottom: r.bottom};
+    for (let a = el.parentElement; a && a !== el.ownerDocument.documentElement; a = a.parentElement) {
+      const cs = w.getComputedStyle(a);
+      if (/(auto|scroll|hidden|clip)/.test(cs.overflowX + cs.overflowY)) { box = cut(box, a.getBoundingClientRect()); if (!box) return null; }
+    }
+    return cut(box, {left: 0, top: 0, right: w.innerWidth, bottom: w.innerHeight});
+  };
+  const edge = (w, d) => {
+    const W = w.innerWidth, H = w.innerHeight;
+    return {down: {left: 0, right: W, top: -1, bottom: 0}, up: {left: 0, right: W, top: H, bottom: H + 1},
+      right: {left: -1, right: 0, top: 0, bottom: H}, left: {left: W, right: W + 1, top: 0, bottom: H}}[d];
+  };
+  const ahead = (o, c, d, strict) => {
+    if (strict) return d === 'down' ? c.top >= o.bottom - 1 : d === 'up' ? c.bottom <= o.top + 1 : d === 'right' ? c.left >= o.right - 1 : c.right <= o.left + 1;
+    const ox = (o.left + o.right) / 2, oy = (o.top + o.bottom) / 2, cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+    return d === 'down' ? cy > oy + 1 && c.bottom > o.bottom : d === 'up' ? cy < oy - 1 && c.top < o.top : d === 'right' ? cx > ox + 1 && c.right > o.right : cx < ox - 1 && c.left < o.left;
+  };
+  const score = (o, c, d) => {
+    const v = d === 'up' || d === 'down';
+    const nav = Math.max(0, d === 'down' ? c.top - o.bottom : d === 'up' ? o.top - c.bottom : d === 'right' ? c.left - o.right : o.left - c.right);
+    const [oa, ob, ca, cb] = v ? [o.left, o.right, c.left, c.right] : [o.top, o.bottom, c.top, c.bottom];
+    const lap = Math.max(0, Math.min(ob, cb) - Math.max(oa, ca));
+    const orth = lap > 0 ? 0 : Math.max(ca - ob, oa - cb);
+    return Math.hypot(nav, orth) + nav + orth * 2 - Math.sqrt(lap);
+  };
+  const scroller = (start, d, w) => {
+    const v = d === 'up' || d === 'down';
+    const can = (el) => {
+      const ov = w.getComputedStyle(el)[v ? 'overflowY' : 'overflowX'];
+      if (el !== el.ownerDocument.scrollingElement && !/(auto|scroll)/.test(ov)) return false;
+      if (v) return el.scrollHeight > el.clientHeight + 1 && (d === 'down' ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0);
+      return el.scrollWidth > el.clientWidth + 1 && (d === 'right' ? el.scrollLeft + el.clientWidth < el.scrollWidth - 1 : el.scrollLeft > 0);
+    };
+    for (let a = start.parentElement; a && a !== start.ownerDocument.documentElement; a = a.parentElement) if (can(a)) return a;
+    return null;
+  };
+  const navigate = (doc, w, d) => {
+    const act = doc.activeElement;
+    const cur = act && act !== doc.body && act !== doc.documentElement && isCand(act, w) ? act : null;
+    const o = cur ? cur.getBoundingClientRect() : edge(w, d);
+    const seen = [];
+    for (const el of doc.querySelectorAll(FOCUSABLE)) {
+      if (el === cur || (cur && el.contains(cur)) || !isCand(el, w)) continue;
+      const r = shown(el, w); if (r) seen.push([el, r]);
+    }
+    for (const strict of [true, false]) {
+      let best = null, bs = Infinity;
+      for (const [el, r] of seen) { if (!ahead(o, r, d, strict)) continue; const s = score(o, r, d); if (s < bs) { best = el; bs = s; } }
+      if (best) { best.focus({preventScroll: true, focusVisible: true}); return; }
+    }
+    const sc = scroller(cur || doc.body, d, w);
+    if (sc) sc.scrollBy({left: d === 'left' ? -40 : d === 'right' ? 40 : 0, top: d === 'up' ? -40 : d === 'down' ? 40 : 0});
+  };
+  const isField = (el) => {
+    if (!el || !el.tagName) return false;
+    if (el.isContentEditable) return true;
+    if (el.tagName === 'TEXTAREA') return !el.disabled && !el.readOnly;
+    return el.tagName === 'INPUT' && !el.disabled && !el.readOnly && /^(text|search|email|url|tel|number)$/i.test(el.type || 'text');
+  };
+
+  // ---- one lens
+  class Lens {
+    constructor(fig) {
+      this.fig = fig;
+      this.lens = fig.querySelector('.pv-lens');
+      this.disp = fig.querySelector('.pv-disp');
+      this.sys = fig.querySelector('.pv-sys');
+      this.home = fig.querySelector('.pv-home');
+      this.label = fig.querySelector('.pv-now');
+      this.frame = null; this.app = null; this.overlay = null; this.engaged = false;
+      new ResizeObserver(() => this.lens.style.setProperty('--s', this.lens.clientWidth / 600)).observe(this.lens);
+      fig.addEventListener('keydown', (e) => this.onKey(e));
+      this.lens.addEventListener('pointerdown', () => { this.engaged = true; });
+      fig.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { this.engaged = true; this.input(b.dataset.act); }));
+      fig.querySelectorAll('[data-world]').forEach((b) => b.addEventListener('click', () => this.world(b)));
+      if (fig.dataset.app && !this.home) {
+        if (fig.dataset.heavy) this.offer({url: fig.dataset.app, name: fig.dataset.name, heavy: fig.dataset.heavy}, false);
+        else this.whenVisible(() => this.run({url: fig.dataset.app, name: fig.dataset.name}));
+      }
+    }
+    world(btn) {
+      this.lens.dataset.world = btn.dataset.world;
+      this.fig.querySelectorAll('[data-world]').forEach((b) => b.setAttribute('aria-pressed', b === btn));
+    }
+    whenVisible(fn) {
+      if (!('IntersectionObserver' in window)) return fn();
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); fn(); } }, {rootMargin: '200px'});
+      io.observe(this.lens);
+    }
+    // A heavy app asks first, inside the lens, before it downloads anything.
+    offer(app, fromHome) {
+      this.show({type: 'offer', app, fromHome});
+    }
+    run(app) {
+      this.close();
+      this.app = app;
+      if (this.home) this.home.hidden = true;
+      if (this.label) this.label.textContent = app.name;
+      this.fig.classList.add('running');
+      this.disp.replaceChildren();
+      const f = document.createElement('iframe');
+      f.title = `${app.name}, running live`;
+      f.src = app.url;
+      f.tabIndex = -1;
+      f.addEventListener('load', () => this.hook(f));
+      this.disp.append(f);
+      this.frame = f;
+    }
+    stop() {
+      this.close();
+      this.disp.replaceChildren();
+      this.frame = null; this.app = null;
+      this.fig.classList.remove('running');
+      if (this.label) this.label.textContent = '';
+      if (this.home) { this.home.hidden = false; this.home.querySelector('.tile')?.focus(); }
+    }
+    win() { try { return this.frame?.contentWindow?.document ? this.frame.contentWindow : null; } catch { return null; } }
+    // Keys typed while the app itself has focus get the same treatment.
+    hook(f) {
+      const w = this.win(); if (!w) return;
+      let depth = 0;
+      // A frame that loses focus forgets its focused element, so remember it.
+      w.document.addEventListener('focusin', (e) => { this.last = e.target; });
+      this.last = w.document.activeElement;
+      const push = w.history.pushState.bind(w.history);
+      w.history.pushState = (...a) => { depth++; return push(...a); };
+      w.addEventListener('popstate', () => { depth = Math.max(0, depth - 1); });
+      this.depth = () => { try { return w.navigation ? w.navigation.currentEntry.index : depth; } catch { return depth; } };
+      w.addEventListener('keydown', (e) => {
+        if (!e.isTrusted || e.defaultPrevented) return;
+        const a = KEY[e.key] || (e.key === 'Backspace' && !isField(e.target) ? 'back' : null);
+        if (!a) return;
+        if (a === 'select') { if (isField(e.target)) { e.preventDefault(); this.composer(e.target); } return; }
+        if (a === 'back') { e.preventDefault(); this.back(); return; }
+        if (isField(e.target) && (a === 'left' || a === 'right')) return;
+        e.preventDefault();
+        navigate(w.document, w, a);
+      });
+      // Keep the visitor's page where it was: don't let an app grab focus on load.
+      setTimeout(() => { if (!this.engaged && document.activeElement === f) f.blur(); }, 400);
+    }
+    onKey(e) {
+      if (e.target.closest('.pv-sys input, .pv-sys textarea')) return;
+      const a = KEY[e.key] || (e.key === 'Backspace' ? 'back' : null);
+      if (!a || (a === 'select' && e.target.closest('.pv-bar'))) return;
+      e.preventDefault();
+      this.engaged = true;
+      this.input(a);
+    }
+    input(a) {
+      if (this.overlay) return this.overlayInput(a);
+      if (!this.frame) return this.homeInput(a);
+      if (a === 'back') return this.back();
+      const w = this.win(); if (!w) return;
+      const d = w.document;
+      if ((!d.activeElement || d.activeElement === d.body) && this.last?.isConnected && this.last !== d.body) this.last.focus({preventScroll: true});
+      const t = d.activeElement && d.activeElement !== d.documentElement ? d.activeElement : d.body;
+      const key = DIRKEY[a];
+      const mk = (type) => {
+        const ev = new w.KeyboardEvent(type, {key, code: key, bubbles: true, cancelable: true, composed: true, view: w});
+        Object.defineProperty(ev, 'keyCode', {get: () => CODE[key]});
+        Object.defineProperty(ev, 'which', {get: () => CODE[key]});
+        return ev;
+      };
+      if (t.dispatchEvent(mk('keydown'))) {
+        if (a === 'select') { if (isField(t)) this.composer(t); else if (t !== d.body) t.click(); }
+        else navigate(d, w, a);
+      }
+      (d.activeElement || d.body).dispatchEvent(mk('keyup'));
+    }
+    homeInput(a) {
+      if (!this.home) {
+        if (a === 'select' && this.fig.dataset.app) this.run({url: this.fig.dataset.app, name: this.fig.dataset.name});
+        return;
+      }
+      const tiles = [...this.home.querySelectorAll('.tile')];
+      let i = tiles.indexOf(document.activeElement);
+      if (i < 0) { tiles[0].focus(); return; }
+      if (a === 'select') return tiles[i].click();
+      const cols = getComputedStyle(this.home.querySelector('.launcher')).gridTemplateColumns.split(' ').length;
+      const to = i + ({right: 1, left: -1, down: cols, up: -cols}[a] || 0);
+      if (to >= 0 && to < tiles.length) tiles[to].focus();
+    }
+    back() {
+      const w = this.win();
+      if (w && this.depth && this.depth() > 0) {
+        try { w.navigation ? w.navigation.back() : w.history.back(); } catch { w.history.back(); }
+        return;
+      }
+      this.show({type: 'boundary'});
+    }
+    composer(target) {
+      this.show({type: 'composer', target});
+    }
+    show(o) {
+      this.overlay = o;
+      const s = this.sys;
+      s.hidden = false;
+      s.className = 'pv-sys' + (o.type === 'composer' ? ' low' : '');
+      const name = (o.app || this.app || {}).name || '';
+      const card = (p, item) => `<div class="pv-card"><p class="pv-h"></p><p>${p}</p><button type="button" class="pv-item" tabindex="-1">${item}</button></div>`;
+      if (o.type === 'boundary') s.innerHTML = card('No earlier page. Back again leaves the app.', 'Select: resume');
+      else if (o.type === 'exited') s.innerHTML = card('App closed.', 'Select: relaunch');
+      else if (o.type === 'offer') s.innerHTML = card(`The first run downloads ${o.app.heavy}.`, 'Select: start it');
+      else if (o.type === 'composer') {
+        const label = o.target.getAttribute('aria-label') || o.target.getAttribute('placeholder') || 'Text';
+        s.innerHTML = '<div class="pv-card"><p class="pv-h"></p><input class="pv-field" type="text" autocomplete="off"><p class="pv-tip">Type here in place of dictation. Enter saves, Esc cancels.</p></div>';
+        s.querySelector('.pv-h').textContent = label;
+        const field = s.querySelector('.pv-field');
+        field.setAttribute('aria-label', label);
+        field.value = o.target.isContentEditable ? o.target.textContent : (o.target.value || '');
+        field.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') { e.preventDefault(); this.commit(field.value); }
+          else if (e.key === 'Escape') { e.preventDefault(); this.close(true); }
+        });
+        setTimeout(() => field.focus({preventScroll: true}), 0);
+        return;
+      }
+      s.querySelector('.pv-h').textContent = name;
+      s.querySelector('.pv-item').addEventListener('click', () => this.overlayInput('select'));
+      if (this.engaged) this.lens.focus({preventScroll: true});
+    }
+    commit(text) {
+      const el = this.overlay.target, w = el.ownerDocument.defaultView;
+      if (el.isContentEditable) el.textContent = text;
+      else Object.getOwnPropertyDescriptor((el.tagName === 'TEXTAREA' ? w.HTMLTextAreaElement : w.HTMLInputElement).prototype, 'value').set.call(el, text);
+      el.dispatchEvent(new w.InputEvent('input', {bubbles: true, inputType: 'insertText', data: text}));
+      el.dispatchEvent(new w.Event('change', {bubbles: true}));
+      this.close(true);
+    }
+    close(refocus) {
+      const o = this.overlay;
+      this.overlay = null;
+      this.sys.hidden = true;
+      this.sys.innerHTML = '';
+      if (refocus) {
+        this.lens.focus({preventScroll: true});
+        if (o?.target?.isConnected) o.target.focus({preventScroll: true});
+      }
+    }
+    overlayInput(a) {
+      const o = this.overlay;
+      if (o.type === 'composer') {
+        if (a === 'back') this.close(true);
+        else if (a === 'select') this.commit(this.sys.querySelector('.pv-field').value);
+        return;
+      }
+      if (o.type === 'offer') {
+        if (a === 'select') this.run(o.app);
+        else if (a === 'back') { this.close(); if (o.fromHome) this.stop(); }
+        return;
+      }
+      if (o.type === 'boundary') {
+        if (a === 'select') this.close(true);
+        else if (a === 'back') { if (this.home) this.stop(); else { this.disp.replaceChildren(); this.frame = null; this.show({type: 'exited'}); } }
+        return;
+      }
+      if (o.type === 'exited' && a === 'select') this.run(this.app);
+    }
+  }
+
+  const lenses = [...document.querySelectorAll('.pv')].map((f) => new Lens(f));
+
+  // Index: the launcher tiles start apps in the hero lens, and so do the cards' "Try it live" buttons.
+  const hero = lenses.find((l) => l.home);
+  if (hero) {
+    const launch = (el) => {
+      const app = {url: el.dataset.url, name: el.dataset.name, heavy: el.dataset.heavy};
+      hero.engaged = true;
+      if (app.heavy) { hero.home.hidden = true; hero.offer(app, true); } else hero.run(app);
+      hero.lens.focus({preventScroll: true});
+    };
+    hero.home.querySelectorAll('.tile[data-url]').forEach((t) => t.addEventListener('click', () => launch(t)));
+    document.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => {
+      const t = hero.home.querySelector(`.tile[data-name="${b.dataset.try}"]`);
+      hero.fig.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+      if (t) launch(t);
+    }));
+  }
+
+  // Clock in the launcher's status bar
   const clock = document.getElementById('clock');
   const tick = () => { if (clock) clock.textContent = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); };
   tick(); setInterval(tick, 20000);
-
-  // Launcher: arrow keys act like Neural Band swipes, Enter like a pinch
-  const launcher = document.querySelector('.launcher');
-  const dataEl = document.getElementById('apps-data');
-  if (launcher && dataEl) {
-    let apps = [];
-    try { apps = JSON.parse(dataEl.textContent); } catch (err) { apps = []; }
-    const tiles = [...launcher.querySelectorAll('.tile')];
-    const glance = document.getElementById('glance');
-    const back = document.getElementById('g-back');
-    let last = 0;
-    const cols = () => getComputedStyle(launcher).gridTemplateColumns.split(' ').length;
-    const move = (from, key) => {
-      const c = cols(), n = tiles.length;
-      const d = {ArrowRight: 1, ArrowLeft: -1, ArrowDown: c, ArrowUp: -c}[key];
-      const to = from + d;
-      return to >= 0 && to < n ? to : from;
-    };
-    const open = (i) => {
-      const a = apps[i]; if (!a) return;
-      last = i;
-      const src = tiles[i].querySelector('svg');
-      const ico = document.getElementById('g-ico');
-      ico.replaceChildren(src.cloneNode(true));
-      document.getElementById('g-name').textContent = a.name;
-      document.getElementById('g-line').textContent = a.tagline;
-      document.getElementById('g-stat').textContent = a.status;
-      document.getElementById('g-open').href = a.href;
-      glance.hidden = false;
-      document.getElementById('g-open').focus();
-    };
-    const close = () => { glance.hidden = true; tiles[last]?.focus(); };
-    tiles.forEach((t, i) => {
-      if (t.tagName === 'BUTTON') t.addEventListener('click', () => open(i));
-      t.addEventListener('keydown', (ev) => {
-        if (ev.key.startsWith('Arrow')) { ev.preventDefault(); tiles[move(i, ev.key)].focus(); }
-      });
-    });
-    back.addEventListener('click', close);
-    glance.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' || ev.key === 'Backspace') { ev.preventDefault(); close(); }
-      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
-        ev.preventDefault();
-        const b = [document.getElementById('g-open'), back];
-        b[(b.indexOf(document.activeElement) + 1) % 2].focus();
-      }
-    });
-  }
 }
