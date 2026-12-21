@@ -144,8 +144,21 @@
       f.src = app.url;
       f.tabIndex = -1;
       if (quiet) f.allow = "autoplay 'none'";
-      f.addEventListener('load', () => { this.hook(f); if (quiet) this.demo(app); });
-      this.disp.classList.remove('on'); void this.disp.offsetWidth; this.disp.classList.add('on');
+      // The frame stays dark until the app itself is there. An error page from
+      // the host is a bright white square in the lens, so try again, then say so.
+      let tries = 0;
+      this.disp.classList.remove('on');
+      f.addEventListener('load', () => {
+        if (f !== this.frame) return;
+        if (!this.win()?.document.querySelector('meta[name="mrbd-web-app-capable"]')) {
+          if (tries++ < 2) setTimeout(() => { if (f === this.frame) f.src = app.url; }, 900 * tries);
+          else { this.disp.replaceChildren(); this.frame = null; this.show({type: 'failed'}); }
+          return;
+        }
+        this.hook(f);
+        this.disp.classList.add('on');
+        if (quiet) this.demo(app);
+      });
       this.disp.append(f);
       this.frame = f;
     }
@@ -281,6 +294,7 @@
       const card = (p, item) => `<div class="pv-card"><p class="pv-h"></p><p>${p}</p><button type="button" class="pv-item" tabindex="-1">${item}</button></div>`;
       if (o.type === 'boundary') s.innerHTML = card('No earlier page. Back again leaves the app.', 'Select: resume');
       else if (o.type === 'exited') s.innerHTML = card('App closed.', 'Select: relaunch');
+      else if (o.type === 'failed') s.innerHTML = card("The app didn't load.", 'Select: try again');
       else if (o.type === 'offer') s.innerHTML = card(`The first run downloads ${o.app.heavy}.`, 'Select: start it');
       else if (o.type === 'composer') {
         const label = o.target.getAttribute('aria-label') || o.target.getAttribute('placeholder') || 'Text';
@@ -336,7 +350,8 @@
         else if (a === 'back') { if (this.home) this.stop(); else { this.disp.replaceChildren(); this.frame = null; this.show({type: 'exited'}); } }
         return;
       }
-      if (o.type === 'exited' && a === 'select') this.run(this.app);
+      if (o.type === 'failed' && a === 'back' && this.home) return this.stop();
+      if ((o.type === 'exited' || o.type === 'failed') && a === 'select') this.run(this.app);
     }
   }
 
