@@ -85,28 +85,39 @@
     return el.tagName === 'INPUT' && !el.disabled && !el.readOnly && /^(text|search|email|url|tel|number)$/i.test(el.type || 'text');
   };
 
+  // What each app does while nobody is touching it: [first press after ms, ms between, presses, loop from]
+  const S = 'select', L = 'left', R = 'right', U = 'up', D = 'down', _ = null;
+  const DEMOS = {
+    'Calculator': [1900, 520, [S, R, S, _, L, L, L, S, _, R, R, S, U, S, _, L, L, U, S, _, _, _, _, _, _, R, S, _, D, D, D], 0],
+    'Drink Counter': [6500, 1300, [S, _, S, _, R, _, D, _, L, _, U, _], 4],
+    'Pixel Gallery': [2600, 3600, [R], 0],
+    'Laser Shooter': [2500, 420, [S, _, _, _, _, S, _, _, S, S, _, S, _, _, S, _, S, _, _, S, _, S], 5],
+    'Quick Notes': [2600, 1500, [D, U, _], 0],
+  };
+
   // ---- one lens
   class Lens {
     constructor(fig) {
       this.fig = fig;
       this.lens = fig.querySelector('.pv-lens');
+      this.view = fig.querySelector('.pv-view');
       this.disp = fig.querySelector('.pv-disp');
       this.sys = fig.querySelector('.pv-sys');
       this.home = fig.querySelector('.pv-home');
       this.label = fig.querySelector('.pv-now');
       this.frame = null; this.app = null; this.overlay = null; this.engaged = false;
-      new ResizeObserver(() => this.lens.style.setProperty('--s', this.lens.clientWidth / 600)).observe(this.lens);
+      new ResizeObserver(() => this.view.style.setProperty('--s', this.view.clientWidth / 600)).observe(this.view);
       fig.addEventListener('keydown', (e) => this.onKey(e));
-      this.lens.addEventListener('pointerdown', () => { this.engaged = true; });
-      fig.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { this.engaged = true; this.input(b.dataset.act); }));
+      this.lens.addEventListener('pointerdown', () => this.take());
+      fig.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { this.take(); this.input(b.dataset.act); }));
       fig.querySelectorAll('[data-world]').forEach((b) => b.addEventListener('click', () => this.world(b)));
       if (fig.dataset.app && !this.home) {
         if (fig.dataset.heavy) this.offer({url: fig.dataset.app, name: fig.dataset.name, heavy: fig.dataset.heavy}, false);
-        else this.whenVisible(() => this.run({url: fig.dataset.app, name: fig.dataset.name}));
+        else this.whenVisible(() => this.run({url: fig.dataset.app, name: fig.dataset.name}, true));
       }
     }
     world(btn) {
-      this.lens.dataset.world = btn.dataset.world;
+      window.World?.set(Number(btn.dataset.world));
       this.fig.querySelectorAll('[data-world]').forEach((b) => b.setAttribute('aria-pressed', b === btn));
     }
     whenVisible(fn) {
@@ -118,7 +129,9 @@
     offer(app, fromHome) {
       this.show({type: 'offer', app, fromHome});
     }
-    run(app) {
+    // quiet: the page started this app, not the visitor, so it stays silent and plays its demo.
+    run(app, quiet) {
+      this.endDemo();
       this.close();
       this.app = app;
       if (this.home) this.home.hidden = true;
@@ -127,19 +140,58 @@
       this.disp.replaceChildren();
       const f = document.createElement('iframe');
       f.title = `${app.name}, running live`;
+      if (quiet) try { this.kept = {...localStorage}; } catch { this.kept = null; }
       f.src = app.url;
       f.tabIndex = -1;
-      f.addEventListener('load', () => this.hook(f));
+      if (quiet) f.allow = "autoplay 'none'";
+      f.addEventListener('load', () => { this.hook(f); if (quiet) this.demo(app); });
+      this.disp.classList.remove('on'); void this.disp.offsetWidth; this.disp.classList.add('on');
       this.disp.append(f);
       this.frame = f;
     }
-    stop() {
+    // The visitor took over: stop the demo and leave the app as it is.
+    take() {
+      this.engaged = true;
+      this.demoStop?.(); this.demoStop = null; this.kept = null;
+    }
+    // Leave no trace of a demo nobody touched: put this browser's saved data back.
+    endDemo() {
+      this.demoStop?.(); this.demoStop = null;
+      if (!this.kept) return;
+      const kept = this.kept; this.kept = null;
+      this.disp.replaceChildren(); this.frame = null;
+      try {
+        for (const k of Object.keys(localStorage)) if (!(k in kept)) localStorage.removeItem(k);
+        for (const k in kept) if (localStorage.getItem(k) !== kept[k]) localStorage.setItem(k, kept[k]);
+      } catch { /* storage blocked: nothing was saved either */ }
+    }
+    demo(app) {
+      const steps = DEMOS[app.name];
+      if (!steps || this.engaged || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const [wait, gap, keys, loop] = steps;
+      let i = 0, timer = 0;
+      const next = () => {
+        if (document.hidden || document.activeElement === this.frame) { timer = setTimeout(next, 1000); return; }
+        const k = keys[i++];
+        if (k) {
+          this.input(k, true);
+          const b = this.fig.querySelector(`[data-act="${k}"]`);
+          if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180); }
+        }
+        if (i >= keys.length) { if (loop === undefined) return; i = loop; }
+        timer = setTimeout(next, gap);
+      };
+      timer = setTimeout(next, wait);
+      this.demoStop = () => clearTimeout(timer);
+    }
+    stop(quiet) {
+      this.endDemo();
       this.close();
       this.disp.replaceChildren();
       this.frame = null; this.app = null;
       this.fig.classList.remove('running');
       if (this.label) this.label.textContent = '';
-      if (this.home) { this.home.hidden = false; this.home.querySelector('.tile')?.focus(); }
+      if (this.home) { this.home.hidden = false; if (!quiet) this.home.querySelector('.tile')?.focus({preventScroll: true}); }
     }
     win() { try { return this.frame?.contentWindow?.document ? this.frame.contentWindow : null; } catch { return null; } }
     // Keys typed while the app itself has focus get the same treatment.
@@ -155,6 +207,7 @@
       this.depth = () => { try { return w.navigation ? w.navigation.currentEntry.index : depth; } catch { return depth; } };
       w.addEventListener('keydown', (e) => {
         if (!e.isTrusted || e.defaultPrevented) return;
+        this.take();
         const a = KEY[e.key] || (e.key === 'Backspace' && !isField(e.target) ? 'back' : null);
         if (!a) return;
         if (a === 'select') { if (isField(e.target)) { e.preventDefault(); this.composer(e.target); } return; }
@@ -171,7 +224,7 @@
       const a = KEY[e.key] || (e.key === 'Backspace' ? 'back' : null);
       if (!a || (a === 'select' && e.target.closest('.pv-bar'))) return;
       e.preventDefault();
-      this.engaged = true;
+      this.take();
       this.input(a);
     }
     input(a) {
@@ -292,18 +345,60 @@
   // Index: the launcher tiles start apps in the hero lens, and so do the cards' "Try it live" buttons.
   const hero = lenses.find((l) => l.home);
   if (hero) {
-    const launch = (el) => {
+    const launch = (el, quiet) => {
       const app = {url: el.dataset.url, name: el.dataset.name, heavy: el.dataset.heavy};
-      hero.engaged = true;
-      if (app.heavy) { hero.home.hidden = true; hero.offer(app, true); } else hero.run(app);
-      hero.lens.focus({preventScroll: true});
+      hero.endDemo();
+      hero.engaged = !quiet;
+      if (app.heavy) { hero.stop(true); hero.home.hidden = true; hero.offer(app, true); } else hero.run(app, quiet);
+      if (!quiet) hero.lens.focus({preventScroll: true});
     };
+    const tile = (name) => hero.home.querySelector(`.tile[data-name="${name}"]`);
     hero.home.querySelectorAll('.tile[data-url]').forEach((t) => t.addEventListener('click', () => launch(t)));
     document.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => {
-      const t = hero.home.querySelector(`.tile[data-name="${b.dataset.try}"]`);
-      hero.fig.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
-      if (t) launch(t);
+      const t = tile(b.dataset.try); if (t) launch(t);
     }));
+
+    // Scrolling moves the evening along: the city's hour follows the page, and
+    // each chapter puts its app in the lens once the visitor settles on it.
+    const stops = [...document.querySelectorAll('main [data-hour]')];
+    const chapters = stops.filter((el) => el.classList.contains('ch'));
+    let here = chapters[0], settle = 0, queued = false;
+    const read = () => {
+      queued = false;
+      const eye = innerHeight * .5;
+      const box = stops.map((el) => { const r = el.getBoundingClientRect(); return [r.top + Math.min(r.height, innerHeight) / 2, Number(el.dataset.hour), el]; });
+      let h = box[0][1];
+      for (let i = 0; i < box.length - 1; i++) {
+        const [y0, h0] = box[i], [y1, h1] = box[i + 1];
+        if (eye >= y0) h = h0 + (h1 - h0) * Math.min(1, Math.max(0, (eye - y0) / Math.max(1, y1 - y0)));
+      }
+      if (eye >= box.at(-1)[0]) h = box.at(-1)[1];
+      window.World?.set(h);
+      document.documentElement.classList.toggle('past', box.find((b) => b[2].classList.contains('install'))[2].getBoundingClientRect().top < 120);
+      if (innerWidth <= 900) {
+        // the pinned lens sits above the story here, so copy fades out as it reaches it
+        const under = hero.fig.getBoundingClientRect().bottom;
+        for (const c of chapters) c.style.setProperty('--cut', `${under - c.getBoundingClientRect().top}px`);
+      }
+      hero.fig.querySelectorAll('[data-world]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      const line = innerWidth <= 900 ? innerHeight * .8 : eye;
+      const now = chapters.findLast((c) => c.getBoundingClientRect().top <= line) || chapters[0];
+      if (now === here) return;
+      here.classList.remove('here'); now.classList.add('here'); here = now;
+      document.documentElement.style.setProperty('--a', getComputedStyle(now).getPropertyValue('--a'));
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        const name = here.querySelector('[data-try]')?.dataset.try;
+        if (!name) { hero.engaged = false; hero.stop(true); return; }
+        if (hero.app?.name !== name) launch(tile(name), true);
+      }, 380);
+    };
+    addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(read); } }, {passive: true});
+    addEventListener('resize', read);
+    document.documentElement.classList.add('js');
+    read();
+    // Out of sight, the lens rests.
+    new IntersectionObserver(([e]) => { if (!e.isIntersecting && !hero.engaged) { hero.stop(true); here.classList.add('here'); } else if (e.isIntersecting && !hero.app && here !== chapters[0] && !hero.overlay) { const t = tile(here.querySelector('[data-try]')?.dataset.try); if (t) launch(t, true); } }).observe(hero.lens);
   }
 
   // Clock in the launcher's status bar
