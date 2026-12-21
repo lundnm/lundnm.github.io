@@ -7,9 +7,9 @@ Lunden is one person who builds web apps for their own Meta Ray-Ban Display glas
 ## Apps
 - [Quick Notes](https://lundnm.github.io/apps/quick-notes.html): Pinch once, speak a thought, it's saved. Glance back at what matters. Launch URL: https://lundnm.github.io/quick-notes/
 - [Calculator](https://lundnm.github.io/apps/calculator.html): A classic calculator, rebuilt in light: swipe and pinch the keys, or dictate the math. Launch URL: https://lundnm.github.io/calculator/
-- [Drink Counter](https://lundnm.github.io/apps/drink-counter.html): One pinch pours a drink into its glowing neon glass. Count, pace, tab and a rough BAC are a glance away. BAC is a rough estimate. Never use it to decide whether to drive. Launch URL: https://lundnm.github.io/drink-counter/
+- [Drink Counter](https://lundnm.github.io/apps/drink-counter.html): One pinch pours a drink into its glowing neon glass. Count, pace, tab and a rough BAC are a glance away. BAC is a rough estimate. Never use it to decide whether to drive. Opens on a short, silent, skippable dive-bar scene. Launch URL: https://lundnm.github.io/drink-counter/
 - [Pixel Gallery](https://lundnm.github.io/apps/pixel-gallery.html): A pocket gallery of looping art in three collections: 8-bit, Christmas and Going Out. Launch URL: https://lundnm.github.io/pixel-gallery/
-- [Laser Shooter](https://lundnm.github.io/apps/laser-shooter.html): Pinch to fire red plasma bolts through a holographic scope, chain combos into Overdrive, and rack up points. Launch URL: https://lundnm.github.io/laser-shooter/
+- [Laser Shooter](https://lundnm.github.io/apps/laser-shooter.html): A 60-second space shooter: launch into orbit, lead your shots on tumbling asteroids, earn a screen-clearing Burst, and beat your best. Launch URL: https://lundnm.github.io/laser-shooter/
 - [Live Translate](https://lundnm.github.io/apps/live-translate.html): Japanese or Mandarin in, English captions out, translated right on your glasses. Launch URL: https://lundnm.github.io/live-translate/
 
 ## Guides
