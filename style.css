@@ -160,7 +160,18 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-grad
 .foot .fine{font-size:14px;display:flex;flex-wrap:wrap;gap:4px 22px}
 .foot .fine a{padding:8px 0;color:var(--ink)}
 
-@media(max-width:900px){
+/* fingers get a sheet over the app; a mouse goes straight to it */
+.pv-touch{display:none;position:absolute;inset:0;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.fine-only{display:inline}.touch-only{display:none}
+@media(pointer:coarse){.pv.running .pv-touch{display:block}.fine-only{display:none}.touch-only{display:inline}.btn,.tile,.pv-pad button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}}
+/* a phone on its side keeps the two columns */
+@media(max-height:500px){
+  .bar{padding-block:2px}.stage,.app-hero .pv{padding:50px 0 4px}
+  .pv{--w:min(100%,calc((100svh - 116px)*1.13));gap:4px}
+  .stage .pv-worlds,.pv-keys{display:none}
+  .ch{padding:60px 0}.ch h1{font-size:30px}.ch .name{font-size:44px}
+}
+@media(max-width:900px) and (min-height:501px){
   body::before{background:linear-gradient(rgba(8,9,24,.35),rgba(8,9,24,.62) 50%)}
   .bar nav a{font-size:15px;padding:6px 0}.bar nav{gap:0 18px}.bar{padding-block:6px}
   .night,.app-hero{grid-template-columns:minmax(0,1fr);padding:0 var(--gut);margin-top:0}
@@ -181,3 +192,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-grad
 }
 @media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}.pv-pad button{min-width:40px;padding:0 6px}.status{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+/* the launcher sizes itself to the lens, not the window */
+.pv-view{container-type:inline-size}
+.tile{font-size:clamp(10.5px,4.8cqw,16px)}
+@container (max-width:190px){.tile{font-size:0;gap:0;border-radius:14px}.tile .ico{width:58%}}
+@media(max-width:400px){.ch h1{font-size:34px}}

@@ -109,6 +109,22 @@
       new ResizeObserver(() => this.view.style.setProperty('--s', this.view.clientWidth / 600)).observe(this.view);
       fig.addEventListener('keydown', (e) => this.onKey(e));
       this.lens.addEventListener('pointerdown', () => this.take());
+      // Fingers: a sheet over the running app turns a tap into a press on what is
+      // under it and a sideways swipe into a band swipe. Up and down still scroll the page.
+      const sheet = document.createElement('div');
+      sheet.className = 'pv-touch';
+      this.disp.after(sheet);
+      let from = null;
+      sheet.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; });
+      sheet.addEventListener('pointercancel', () => { from = null; });
+      sheet.addEventListener('pointerup', (e) => {
+        if (!from) return;
+        const dx = e.clientX - from[0], dy = e.clientY - from[1];
+        from = null;
+        this.take();
+        if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) this.input(dx > 0 ? 'right' : 'left');
+        else if (Math.hypot(dx, dy) < 12) this.tap(e.clientX, e.clientY);
+      });
       fig.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { this.take(); this.input(b.dataset.act); }));
       fig.querySelectorAll('[data-world]').forEach((b) => b.addEventListener('click', () => this.world(b)));
       if (fig.dataset.app && !this.home) {
@@ -261,6 +277,13 @@
       }
       (d.activeElement || d.body).dispatchEvent(mk('keyup'));
     }
+    tap(x, y) {
+      const w = this.win(); if (!w) return;
+      const r = this.view.getBoundingClientRect(), k = 600 / r.width;
+      const hit = w.document.elementFromPoint((x - r.left) * k, (y - r.top) * k)?.closest(FOCUSABLE);
+      if (hit && isCand(hit, w)) hit.focus({preventScroll: true});
+      this.input('select');
+    }
     homeInput(a) {
       if (!this.home) {
         if (a === 'select' && this.fig.dataset.app) this.run({url: this.fig.dataset.app, name: this.fig.dataset.name});
@@ -298,7 +321,7 @@
       else if (o.type === 'offer') s.innerHTML = card(`The first run downloads ${o.app.heavy}.`, 'Select: start it');
       else if (o.type === 'composer') {
         const label = o.target.getAttribute('aria-label') || o.target.getAttribute('placeholder') || 'Text';
-        s.innerHTML = '<div class="pv-card"><p class="pv-h"></p><input class="pv-field" type="text" autocomplete="off"><p class="pv-tip">Type here in place of dictation. Enter saves, Esc cancels.</p></div>';
+        s.innerHTML = '<div class="pv-card"><p class="pv-h"></p><input class="pv-field" type="text" autocomplete="off" enterkeyhint="done"><p class="pv-tip">' + (matchMedia('(pointer: coarse)').matches ? 'Type here in place of dictation, then tap Done or Select.' : 'Type here in place of dictation. Enter saves, Esc cancels.') + '</p></div>';
         s.querySelector('.pv-h').textContent = label;
         const field = s.querySelector('.pv-field');
         field.setAttribute('aria-label', label);
@@ -377,6 +400,7 @@
     // each chapter puts its app in the lens once the visitor settles on it.
     const stops = [...document.querySelectorAll('main [data-hour]')];
     const chapters = stops.filter((el) => el.classList.contains('ch'));
+    const stacked = matchMedia('(max-width: 900px) and (min-height: 501px)');
     let here = chapters[0], settle = 0, queued = false;
     const read = () => {
       queued = false;
@@ -390,13 +414,13 @@
       if (eye >= box.at(-1)[0]) h = box.at(-1)[1];
       window.World?.set(h);
       document.documentElement.classList.toggle('past', box.find((b) => b[2].classList.contains('install'))[2].getBoundingClientRect().top < 120);
-      if (innerWidth <= 900) {
+      if (stacked.matches) {
         // the pinned lens sits above the story here, so copy fades out as it reaches it
         const under = hero.fig.getBoundingClientRect().bottom;
         for (const c of chapters) c.style.setProperty('--cut', `${under - c.getBoundingClientRect().top}px`);
       }
       hero.fig.querySelectorAll('[data-world]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-      const line = innerWidth <= 900 ? innerHeight * .8 : eye;
+      const line = stacked.matches ? innerHeight * .8 : eye;
       const now = chapters.findLast((c) => c.getBoundingClientRect().top <= line) || chapters[0];
       if (now === here) return;
       here.classList.remove('here'); now.classList.add('here'); here = now;
